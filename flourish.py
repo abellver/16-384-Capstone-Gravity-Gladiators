@@ -40,7 +40,7 @@ def min_jerk(tau):
 
 T_ee_tip = load_transform()
 
-with Robot() as robot:
+with Robot(visualize=False) as robot:
     if not REAL_ARM:
         robot.set_joint_targets(FLOURISH_START, speed=0.5, wait=True)
     q0 = np.array(robot.joint_values, dtype=float)
