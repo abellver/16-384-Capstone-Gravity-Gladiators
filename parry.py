@@ -9,12 +9,12 @@ from saber_transform import load_transform, tip_pose, ee_pose_for_tip, read_sabe
 from milestone2_saber import rotation_between
 from stab import trapezoid
 
-TA_COLOR = "orange"   # TA saber color
+TA_COLOR = "green"   # TA saber color
 GAP = 25.0            # (mm) our saber radius + their saber radius
-L_C = 250.0           # (mm), where on our saber we hit, measured back from the tip
+L_C = 130.0           # (mm), where on our saber we hit, measured back from the tip
 STANDOFF = 70.0       # (mm), start this far back, then slide in
 DT = 0.01
-MAX_STEP_JUMP = 0.05  # (rad) largest joint change between two servo setpoints
+MAX_STEP_JUMP = 0.02  # (rad) largest joint change between two servo setpoints
 
 
 def ee_target(R_tip, tip, T_ee_tip):
@@ -44,7 +44,7 @@ with Robot() as robot:
     R_now = tip_pose(q, T_ee_tip)[:3, :3]
     u = R_now[:, 2] - (R_now[:, 2] @ a) * a      # our saber dir, perpendicular to theirs
     if np.linalg.norm(u) < 0.2:                  # our saber is nearly parallel to theirs
-        u = np.array([0.0, 0.0, 1.0]) - a[2] * a
+        u = np.cross(a, np.array([0, 0, 267.0]) - P)
     u /= np.linalg.norm(u)
     m = np.cross(a, u)
     m /= np.linalg.norm(m)
