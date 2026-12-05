@@ -25,7 +25,7 @@ MAX_ACC = 0.40          # m/s^2, ramp up / ramp down rate
 DT = 0.01               # s, servo period (100 Hz)
 HOLD_AT_TARGET = 0.6    # s, pause with the tip at the target before retracting
 TARGET_OFFSET = (0.0, 0.0)   # m, move the target within the plane from the centroid (along e1, e2)
-MAX_STEP_JUMP = 0.05    # rad, largest allowed joint change between two servo setpoints
+MAX_STEP_JUMP = 0.02    # rad, largest allowed joint change between two servo setpoints
 # ------------------------------------------
 
 REAL_ARM = bool(os.environ.get("ROBOT_IP", "").strip())
@@ -87,8 +87,8 @@ def main():
     e1 = np.cross(n, [0.0, 0.0, 1.0])
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(n, e1)
-    target = c + TARGET_OFFSET[0] * e1 + TARGET_OFFSET[1] * e2
-    ready = target - STAB_DEPTH * d              # tip pose before the stab, blade aimed at target
+    ready = c + TARGET_OFFSET[0] * e1 + TARGET_OFFSET[1] * e2   # tip before the stab, on the plane
+    target = ready + STAB_DEPTH * d               # tip pose before the stab, blade aimed at target
 
     print(f"Target on the plane (m): {np.round(target, 3)}")
     print(f"Ready tip position (m):  {np.round(ready, 3)}")
@@ -119,9 +119,14 @@ def main():
         ok, pos_err, rot_err = check_solution(T_ready, q_ready)
         if not ok:
             raise SystemExit(f"IK failed for the ready pose ({pos_err:.1f} mm off). Not moving.")
+        
         violation = robot.check_safety(q_ready)
         if violation is not None:
             raise SystemExit(f"Ready pose is not safe: {violation}. Not moving.")
+
+        violation, _ = robot.guard.check_path(q, q_ready)
+        if violation is not None:
+            raise SystemExit(f"The move to the ready pose is not safe: {violation}. Not moving.")
 
         # Stab path: one IK per step, each warm-started from the previous solution.
         print("Solving IK for every step of the stab...")
