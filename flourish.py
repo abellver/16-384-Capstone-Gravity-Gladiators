@@ -72,4 +72,20 @@ with Robot(visualize=False) as robot:
                 if np.any(end < box_mm[:, 0] + BOX_MARGIN) or np.any(end > box_mm[:, 1] - BOX_MARGIN):
                     raise SystemExit(f"Segment {i + 1} (waypoint {i} -> {i + 1}) takes the saber "
                                      f"blade out of the safety box ({np.round(end)} mm). Not moving.")
-                
+            qs.append(q)
+    qs.append(targets[-1])
+    print(f"Plan OK: {len(targets) - 1} segments (the first one moves to the start pose), "
+          f"{len(qs) * DT:.1f} s.")
+
+    input("Press Enter to flourish (hand on the e-stop)")
+    next_tick = time.perf_counter()
+    for q in qs:
+        robot.servo_joints(q)
+        next_tick += DT
+        sleep = next_tick - time.perf_counter()
+        if sleep > 0:
+            time.sleep(sleep)
+    time.sleep(0.3)
+    robot.stop()
+    print("Done.")
+    
