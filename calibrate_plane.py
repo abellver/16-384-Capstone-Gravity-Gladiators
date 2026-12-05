@@ -1,3 +1,4 @@
+import json
 import time
 import numpy as np
 from xarm7_lib import Robot
@@ -91,6 +92,11 @@ with Robot() as robot:
         plane_size = np.maximum(0.3, 2.2 * radius)
         detector.draw_plane((n[0], n[1], n[2], -offset),
                             center = centroid, size = plane_size, color = 0x3080FF)
+        
+        with open("plane.json", "w") as f:
+            json.dump({"n": n.tolist(), "d": float(offset), "centroid": centroid.tolist()}, f, indent=2)
+        print("Saved plane.json")
+
         
         input("\nPlane drawn. Take your screenshot, then press Enter to sweep again ")
         
