@@ -87,12 +87,11 @@ def main():
     e1 = np.cross(n, [0.0, 0.0, 1.0])
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(n, e1)
-    ready = c + TARGET_OFFSET[0] * e1 + TARGET_OFFSET[1] * e2   # tip before the stab, on the plane
-    target = ready + STAB_DEPTH * d               # tip pose before the stab, blade aimed at target
+    target = c + TARGET_OFFSET[0] * e1 + TARGET_OFFSET[1] * e2   # the plane's centroid
+    ready = target - STAB_DEPTH * d                               # start STAB_DEPTH before it, blade aimed at it
 
-    print(f"Target on the plane (m): {np.round(target, 3)}")
-    print(f"Ready tip position (m):  {np.round(ready, 3)}")
-    print(f"Stab direction:          {np.round(d, 3)}")
+    print(f"Target (plane centroid) (m): {np.round(target, 3)}")
+    print(f"Ready tip position (m):      {np.round(ready, 3)}")
 
     # Ramped profile along the blade axis.
     times, s, sdot = trapezoid(STAB_DEPTH, MAX_VEL, MAX_ACC, DT)
