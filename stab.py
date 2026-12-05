@@ -19,7 +19,7 @@ from saber_transform import load_transform, tip_pose, ee_pose_for_tip
 from milestone2_saber import rotation_between
 
 # ---------------- Settings ----------------
-STAB_DEPTH = 0.20       # m, how far the tip travels from the ready pose to the target
+STAB_DEPTH = 0.15       # m, how far the tip travels from the ready pose to the target
 MAX_VEL = 0.12          # m/s, cruise speed of the tip
 MAX_ACC = 0.40          # m/s^2, ramp up / ramp down rate
 DT = 0.01               # s, servo period (100 Hz)
