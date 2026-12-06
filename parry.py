@@ -7,7 +7,7 @@ from libcapstone import LightsaberDetector
 from IKGradientDescent import inverse_kinematics, check_solution
 from saber_transform import load_transform, tip_pose, ee_pose_for_tip, read_saber_points_median
 from milestone2_saber import rotation_between
-from stab import trapezoid
+from linear_motion import trapezoid
 
 TA_COLOR = "green"   # TA saber color
 GAP = 25.0            # (mm) our saber radius + their saber radius

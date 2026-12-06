@@ -8,6 +8,7 @@ from xarm7_lib import Robot
 from IKGradientDescent import inverse_kinematics, check_solution
 from saber_transform import load_transform, tip_pose, ee_pose_for_tip
 from milestone2_saber import rotation_between
+from linear_motion import trapezoid
 
 stab_depth = 0.15       # m, stab length without any backoff
 ready_backoff = 0.10    # m, extra pull-back of the ready pose along the blade, toward the robot,
@@ -22,26 +23,6 @@ max_step_jump = 0.02    # rad, largest allowed joint change between two servo se
 REAL_ARM = bool(os.environ.get("ROBOT_IP", "").strip())
 
 
-def trapezoid(L, max_vel, max_acc, dt):
-    if L <= max_vel ** 2 / max_acc:
-        max_vel = np.sqrt(L * max_acc)          # triangle: peak speed it can reach
-    t_acc = max_vel / max_acc
-    t_cruise = (L - max_vel * t_acc) / max_vel
-    T = 2 * t_acc + t_cruise
-
-    times = np.append(np.arange(0.0, T, dt), T)
-    s, sdot = [], []
-    for t in times:
-        if t < t_acc:                            # accelerating
-            s.append(0.5 * max_acc * t ** 2)
-            sdot.append(max_acc * t)
-        elif t < t_acc + t_cruise:               # cruising
-            s.append(0.5 * max_acc * t_acc ** 2 + max_vel * (t - t_acc))
-            sdot.append(max_vel)
-        else:                                    # decelerating
-            s.append(L - 0.5 * max_acc * (T - t) ** 2)
-            sdot.append(max_acc * (T - t))
-    return times, np.array(s), np.array(sdot)
 
 
 # Plane and gripper-to-tip transform
