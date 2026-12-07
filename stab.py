@@ -11,7 +11,7 @@ from milestone2_saber import rotation_between
 from linear_motion import trapezoid
 
 stab_depth = 0.15       # m, stab length without any backoff
-ready_backoff = 0.10    # m, extra pull-back of the ready pose along the blade, toward the robot,
+ready_backoff = 0.0    # m, extra pull-back of the ready pose along the blade, toward the robot,
                         #    to leave room in front for parrying. 0 = old ready pose.
 max_vel = 0.12          # m/s, cruise speed of the tip
 max_acc = 0.40          # m/s^2, ramp up / ramp down rate
@@ -20,7 +20,7 @@ hold_at_target = 0.6    # s, pause with the tip at the target before retracting
 target_offset = (0.0, 0.0)   # m, move the target within the plane from the centroid (along e1, e2)
 max_step_jump = 0.02    # rad, largest allowed joint change between two servo setpoints
 
-REAL_ARM = bool(os.environ.get("ROBOT_IP", "").strip())
+real_arm = bool(os.environ.get("ROBOT_IP", "").strip())
 
 
 
@@ -33,7 +33,7 @@ def load_inputs():
         n, c = np.array(plane["n"], float), np.array(plane["centroid"], float)
         T_ee_tip = load_transform()
     except FileNotFoundError as e:
-        if REAL_ARM:
+        if real_arm:
             raise SystemExit(f"{e.filename} is missing. Run the plane calibration and "
                              f"the gripper-to-tip calibration first.")
         print("Simulator: plane.json / T_ee_tip.json not found, using demo values.")
