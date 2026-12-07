@@ -96,9 +96,12 @@ with Robot() as robot:
         detector.draw_plane((n[0], n[1], n[2], -offset),
                             center = centroid, size = plane_size, color = 0x3080FF)
         
-        with open("plane.json", "w") as f:
-            json.dump({"n": n.tolist(), "d": float(offset), "centroid": centroid.tolist()}, f, indent=2)
-        print("Saved plane.json")
+        if 0.62 <= dist <= 0.80:
+            with open("plane.json", "w") as f:
+                json.dump({"n": n.tolist(), "d": float(offset), "centroid": centroid.tolist()}, f, indent=2)
+            print("Saved plane.json")
+        else:
+            print("Plane out of range, sweep again.")
 
         
         input("\nPlane drawn. Take your screenshot, then press Enter to sweep again ")
