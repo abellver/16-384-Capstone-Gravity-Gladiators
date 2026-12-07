@@ -7,8 +7,7 @@ from xarm7_lib import Robot
 
 from IKGradientDescent import inverse_kinematics, check_solution, rotation_error
 from saber_transform import load_transform, tip_pose, ee_pose_for_tip
-from milestone2_saber import rotation_between, SPEED
-from linear_motion import trapezoid
+from milestone2_saber import rotation_between, SPEED 
 
 MAX_W = 0.15
 MAX_ALPHA = 0.15
@@ -17,6 +16,29 @@ AZIMUTH = (-25.0, 25.0)
 TIME_STEP = 0.01
 START = [0.0, -0.5, 0.0, 0.8, 0.0, 1.3, 0.0]
 
+# trapezoidal velocity profile
+def trapezoid(L, max_vel, max_acc, time_step):
+    t_acc = max_vel / max_acc
+    t_cruise = (L - max_vel * t_acc) / max_vel
+    assert t_cruise >= 0, "cruise time too short to reach MAX_VEL"
+    T = 2 * t_acc + t_cruise
+
+    times = np.append(np.arange(0.0, T, time_step), T)
+    s, sdot = [], []
+    for t in times:
+        if t < t_acc:
+            # accelerating
+            s.append(0.5 * max_acc * t ** 2)
+            sdot.append(max_acc * t)
+        elif t < t_acc + t_cruise:
+            # cruising
+            s.append(0.5 * max_acc * t_acc ** 2 + max_vel * (t - t_acc))
+            sdot.append(max_vel)
+        else:
+            # deccelerating
+            s.append(L - 0.5 * max_acc * (T - t) ** 2)
+            sdot.append(max_acc * (T - t))
+    return times, np.array(s), np.array(sdot)
 
 with open("plane.json") as f:
     plane = json.load(f)
