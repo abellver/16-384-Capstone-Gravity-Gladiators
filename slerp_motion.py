@@ -85,7 +85,7 @@ with Robot() as robot:
         R = Rotation.from_rotvec(angle_so_far * axis).as_matrix() @ R0
         T_tip = np.eye(4)
         T_tip[:3, :3] = R
-        # convert units to millimetres; the tip never moves
+        # convert units
         T_tip[:3, 3] = c * 1000.0
         T_ee = ee_pose_for_tip(T_tip, T_ee_tip)
         q, _, _ = inverse_kinematics(T_ee, q)

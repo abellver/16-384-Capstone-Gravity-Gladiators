@@ -18,7 +18,7 @@ DT = 0.01
 def trapezoid(L, max_vel, max_acc, dt):
     t_acc = max_vel / max_acc
     t_cruise = (L - max_vel * t_acc) / max_vel
-    assert t_cruise >= 0, "line too short to reach MAX_VEL: lower MAX_VEL or raise MAX_ACC"
+    assert t_cruise >= 0, "line too short to reach MAX_VEL"
     T = 2 * t_acc + t_cruise
 
     times = np.append(np.arange(0.0, T, dt), T)
@@ -93,7 +93,7 @@ with Robot() as robot:
         time.sleep(DT)
     robot.stop()
 
-# Plot the commanded tip position and velocity against time
+# plot commanded tip position and velocity against time
 fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True)
 ax1.plot(t, pos, label=["x", "y", "z"])
 ax2.plot(t, vel, label=["vx", "vy", "vz"])
