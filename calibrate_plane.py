@@ -83,9 +83,6 @@ with Robot() as robot:
             continue
 
         print("\nPlane  n · x = d  in the robot base frame (meters):")
-        dist = np.linalg.norm(centroid[:2])
-        if not 0.62 <= dist <= 0.80:
-            print(f"WARNING: plane centre is {dist:.2f} m out. Linear/slerp need about 0.65-0.8 m. Sweep again.")
         print(f"  n = {np.round(n, 4)}")
         print(f"  d = n · c = {offset:.4f}")
         print(f"  [{n[0]:.3f}, {n[1]:.3f}, {n[2]:.3f}] · x = {offset:.3f}")
@@ -96,12 +93,9 @@ with Robot() as robot:
         detector.draw_plane((n[0], n[1], n[2], -offset),
                             center = centroid, size = plane_size, color = 0x3080FF)
         
-        if 0.62 <= dist <= 0.80:
-            with open("plane.json", "w") as f:
-                json.dump({"n": n.tolist(), "d": float(offset), "centroid": centroid.tolist()}, f, indent=2)
-            print("Saved plane.json")
-        else:
-            print("Plane out of range, sweep again.")
+        with open("plane.json", "w") as f:
+            json.dump({"n": n.tolist(), "d": float(offset), "centroid": centroid.tolist()}, f, indent=2)
+        print("Saved plane.json")
 
         
         input("\nPlane drawn. Take your screenshot, then press Enter to sweep again ")
