@@ -78,11 +78,17 @@ with Robot() as robot:
         # convert units to meters
         T_tip[:3, 3] = p * 1000.0 
         T_ee = ee_pose_for_tip(T_tip, T_ee_tip)
+        
         q, _, _ = inverse_kinematics(T_ee, q)
         ok, position_error, _ = check_solution(T_ee, q)
         if not ok:
+            # retry the failed IK step, starting from where it got to
+            q, _, _ = inverse_kinematics(T_ee, q, max_iters=30000)
+            ok, position_error, _ = check_solution(T_ee, q)
+        if not ok:
             raise SystemExit(f"IK failed at tip {np.round(p, 3)} m "
                              f"({position_error:.1f} mm off). Not moving.")
+        
         qs.append(q)
 
     qs = qs + qs[::-1]
