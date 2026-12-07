@@ -83,6 +83,9 @@ with Robot() as robot:
             continue
 
         print("\nPlane  n · x = d  in the robot base frame (meters):")
+        dist = np.linalg.norm(centroid[:2])
+        if not 0.62 <= dist <= 0.80:
+            print(f"WARNING: plane centre is {dist:.2f} m out. Linear/slerp need about 0.65-0.8 m. Sweep again.")
         print(f"  n = {np.round(n, 4)}")
         print(f"  d = n · c = {offset:.4f}")
         print(f"  [{n[0]:.3f}, {n[1]:.3f}, {n[2]:.3f}] · x = {offset:.3f}")
