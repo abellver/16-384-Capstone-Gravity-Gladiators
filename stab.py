@@ -19,6 +19,22 @@ dt = 0.01               # s, servo period (100 Hz)
 hold_at_target = 0.6    # s, pause with the tip at the target before retracting
 target_offset = (0.0, 0.0)   # m, move the target within the plane from the centroid (along e1, e2)
 max_step_jump = 0.02    # rad, largest allowed joint change between two servo setpoints
+max_shift = 0.30        # m, furthest the stab line may be moved away from the robot (past the plane)
+shift_step = 0.025      # m, step size for that shift. The target starts on the plane; if the
+                        #    ready pose is unsafe (arm folded too close to the base), the whole
+                        #    stab line moves away from the robot by this much and is re-checked.
+
+# Known-good arm pose to plan from and start at: the same pose flourish.py starts from
+# (FLOURISH_START), which line and slerp already run safely from. Stab solves its IK from
+# here so it finds the same comfortable "elbow up" solution, not one leaning back past x_min.
+safe_start = np.array([0.0, -0.5, 0.0, 0.8, 0.0, 1.3, 0.0])
+
+# Extra IK starting guesses near safe_start, tried in order if safe_start itself gives an
+# unsafe solution (J2 = shoulder forward, J4 = elbow bend, J6 = wrist).
+seed_offsets = [
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.3, 0.0, 0.4, 0.0, -0.3, 0.0],
+]
 
 real_arm = bool(os.environ.get("ROBOT_IP", "").strip())
 
@@ -44,6 +60,51 @@ def load_inputs():
     return n / np.linalg.norm(n), c, T_ee_tip
 
 
+# Plans one stab with the tip pulled back `travel` m from the target, starting IK from `seed`.
+# Returns the plan, or (None, reason) if any check fails. Nothing moves here.
+def plan_stab(robot, seed, R_tip, T_ee_tip, target, d, travel):
+    def ee_target(p_m):
+        T_tip = np.eye(4)
+        T_tip[:3, :3] = R_tip
+        T_tip[:3, 3] = p_m * 1000.0              # m -> mm
+        return ee_pose_for_tip(T_tip, T_ee_tip)
+
+    ready = target - travel * d
+    T_ready = ee_target(ready)
+    q_ready, _, _ = inverse_kinematics(T_ready, seed)
+    ok, pos_err, _ = check_solution(T_ready, q_ready)
+    if not ok:
+        return None, f"IK can't reach the ready pose ({pos_err:.1f} mm off)"
+    violation = robot.check_safety(q_ready)
+    if violation is not None:
+        return None, f"ready pose not safe: {violation}"
+    violation, _ = robot.guard.check_path(safe_start, q_ready)
+    if violation is not None:
+        return None, f"move from the start pose to the ready pose not safe: {violation}"
+
+    times, s, sdot = trapezoid(travel, max_vel, max_acc, dt)
+    pos_in = ready + np.outer(s, d)
+    vel_in = np.outer(sdot, d)
+
+    qs_in = []
+    q = q_ready
+    for p in pos_in:
+        T_ee = ee_target(p)
+        q, _, _ = inverse_kinematics(T_ee, q)
+        ok, pos_err, _ = check_solution(T_ee, q)
+        if not ok:
+            return None, f"IK failed at tip {np.round(p, 3)} m ({pos_err:.1f} mm off)"
+        violation = robot.check_safety(q)
+        if violation is not None:
+            return None, f"unsafe at tip {np.round(p, 3)} m: {violation}"
+        if np.max(np.abs(q - (qs_in[-1] if qs_in else q_ready))) > max_step_jump:
+            return None, "joint jump between steps too large (near a singularity?)"
+        qs_in.append(q)
+
+    return dict(ready=ready, q_ready=q_ready, qs_in=qs_in, pos_in=pos_in, vel_in=vel_in,
+                times=times, travel=travel), None
+
+
 def main():
     n, c, T_ee_tip = load_inputs()
 
@@ -54,60 +115,52 @@ def main():
     e1 = np.cross(n, [0.0, 0.0, 1.0])
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(n, e1)
-    target = c + target_offset[0] * e1 + target_offset[1] * e2   # the plane's centroid
-    travel = stab_depth + ready_backoff                           # full distance the tip travels in the stab
-    ready = target - travel * d                                   # pulled back along the blade, blade aimed at target
+    on_plane = c + target_offset[0] * e1 + target_offset[1] * e2  # the plane's centroid
+    travel = stab_depth + ready_backoff                           # full distance the tip travels
+    print(f"Plane centroid (m): {np.round(on_plane, 3)}")
 
-    print(f"Target (plane centroid) (m): {np.round(target, 3)}")
-    print(f"Ready tip position (m):      {np.round(ready, 3)}  ({travel:.2f} m back from the target)")
-    print(f"Ready tip distance from base: {np.linalg.norm(ready[:2]):.3f} m horizontal "
-          f"(was {np.linalg.norm((target - stab_depth * d)[:2]):.3f} m without the backoff)")
-
-    times, s, sdot = trapezoid(travel, max_vel, max_acc, dt)
-    pos_in = ready + np.outer(s, d)
-    vel_in = np.outer(sdot, d)
+    # Shifts of the whole stab line away from the robot, smallest first: 0 keeps the target
+    # on the plane. A bigger shift puts the ready pose (and the arm) further from the base.
+    shifts = np.arange(0.0, max_shift + 1e-9, shift_step)
 
     with Robot() as robot:
-        q = np.array(robot.joint_values, dtype=float)
+        q_now = np.array(robot.joint_values, dtype=float)
 
-        R_now = tip_pose(q, T_ee_tip)[:3, :3]
-        R_tip = rotation_between(R_now[:, 2], d) @ R_now
+        # Blade orientation as seen from safe_start, turned by the smallest rotation to
+        # point along d. Held constant, so the tip moves along the blade's own axis.
+        R_start = tip_pose(safe_start, T_ee_tip)[:3, :3]
+        R_tip = rotation_between(R_start[:, 2], d) @ R_start
 
-        def ee_target(p_m):
-            T_tip = np.eye(4)
-            T_tip[:3, :3] = R_tip
-            T_tip[:3, 3] = p_m * 1000.0          # m -> mm
-            return ee_pose_for_tip(T_tip, T_ee_tip)
+        print("Planning the stab from the flourish start pose...")
+        plan, last_reason = None, None
+        for shift in shifts:
+            target = on_plane + shift * d
+            for off in seed_offsets:
+                plan, reason = plan_stab(robot, safe_start + np.array(off), R_tip,
+                                         T_ee_tip, target, d, travel)
+                if plan is not None:
+                    break
+                last_reason = reason
+            if plan is not None:
+                break
+            print(f"  target {shift:.3f} m past the plane: no safe plan ({last_reason})")
+        if plan is None:
+            raise SystemExit(f"No safe stab found up to {max_shift} m past the plane. Last problem: "
+                             f"{last_reason}. Re-sweep the plane, or lower stab_depth. Not moving.")
 
-        T_ready = ee_target(ready)
-        q_ready, _, _ = inverse_kinematics(T_ready, q)
-        ok, pos_err, rot_err = check_solution(T_ready, q_ready)
-        if not ok:
-            raise SystemExit(f"IK failed for the ready pose ({pos_err:.1f} mm off). "
-                             f"Try a smaller READY_BACKOFF. Not moving.")
-        
-        violation = robot.check_safety(q_ready)
-        if violation is not None:
-            raise SystemExit(f"Ready pose is not safe: {violation}. Not moving.")
+        ready, q_ready, qs_in = plan["ready"], plan["q_ready"], plan["qs_in"]
+        pos_in, vel_in, times, travel = plan["pos_in"], plan["vel_in"], plan["times"], plan["travel"]
+        print(f"Target (m): {np.round(target, 3)}  ({shift:.3f} m past the plane, away from the robot)")
+        print(f"Ready tip position (m): {np.round(ready, 3)}  ({travel:.3f} m back from the target)")
+        print("Ready joint angles (rad):", np.round(q_ready, 3))
 
-        violation, _ = robot.guard.check_path(q, q_ready)
-        if violation is not None:
-            raise SystemExit(f"The move to the ready pose is not safe: {violation}. Not moving.")
-
-        print("Solving IK for every step of the stab...")
-        qs_in = []
-        q = q_ready
-        for p in pos_in:
-            T_ee = ee_target(p)
-            q, _, _ = inverse_kinematics(T_ee, q)
-            ok, pos_err, _ = check_solution(T_ee, q)
-            if not ok:
-                raise SystemExit(f"IK failed at tip {np.round(p, 3)} m ({pos_err:.1f} mm off). Not moving.")
-            if robot.check_safety(q) is not None:
-                raise SystemExit(f"Unsafe pose at tip {np.round(p, 3)} m. Not moving.")
-            if np.max(np.abs(q - (qs_in[-1] if qs_in else q_ready))) > max_step_jump:
-                raise SystemExit("Joint jump between steps too large (near a singularity?). Not moving.")
-            qs_in.append(q)
+        # Getting to safe_start from wherever the arm is now must be safe too.
+        at_start = np.max(np.abs(q_now - safe_start)) < 0.05
+        if not at_start:
+            violation, _ = robot.guard.check_path(q_now, safe_start)
+            if violation is not None:
+                raise SystemExit(f"Can't move straight to the start pose from here ({violation}). "
+                                 f"Move the arm to the flourish start pose first. Not moving.")
 
         # Full sequence: in, hold at the target, back out along the same line.
         n_hold = int(hold_at_target / dt)
@@ -123,6 +176,10 @@ def main():
         print(f"Largest tip deviation from the stab line: {line_err * 1000:.2f} mm")
         print(f"Largest blade angle from the stab line:   {axis_err:.3f} deg")
         print(f"Stab: {times[-1]:.2f} s in, {hold_at_target:.1f} s hold, {times[-1]:.2f} s out")
+
+        if not at_start:
+            input("\nPress Enter to move to the start pose (same as the flourish start, hand on the e-stop)")
+            robot.set_joint_targets(safe_start, speed=0.3, wait=True)
 
         input("\nPress Enter to move to the ready pose, blade aimed at the target (hand on the e-stop)")
         robot.set_joint_targets(q_ready, speed=0.3, wait=True)
