@@ -9,16 +9,16 @@ from IKGradientDescent import inverse_kinematics, check_solution
 from saber_transform import load_transform, tip_pose, ee_pose_for_tip
 from milestone2_saber import rotation_between
 
-LINE_LENGTH = 0.35
-MAX_VEL = 0.05
-MAX_ACC = 0.05
-DT = 0.01
+line_length = 0.35
+max_velocity = 0.05
+max_acceleration = 0.05
+dt = 0.01
 
 
 def trapezoid(L, max_vel, max_acc, dt):
     t_acc = max_vel / max_acc
     t_cruise = (L - max_vel * t_acc) / max_vel
-    assert t_cruise >= 0, "line too short to reach MAX_VEL"
+    assert t_cruise >= 0, "Line too short to reach max_velocity"
     T = 2 * t_acc + t_cruise
 
     times = np.append(np.arange(0.0, T, dt), T)
@@ -49,11 +49,11 @@ T_ee_tip = load_transform()
 # u is perpendicular to n, so every point c + k*u is on the plane
 u = np.cross(n, [0.0, 0.0, 1.0])
 u /= np.linalg.norm(u)
-p0 = c - 0.5 * LINE_LENGTH * u
-p1 = c + 0.5 * LINE_LENGTH * u
+p0 = c - 0.5 * line_length * u
+p1 = c + 0.5 * line_length * u
 print(f"Line from {np.round(p0, 3)} to {np.round(p1, 3)} m")
 
-times, s, sdot = trapezoid(LINE_LENGTH, MAX_VEL, MAX_ACC, DT)
+times, s, sdot = trapezoid(line_length, max_velocity, max_acceleration, dt)
 pos = p0 + np.outer(s, u)
 vel = np.outer(sdot, u)
 
@@ -64,7 +64,7 @@ with Robot() as robot:
     toward = np.array([c[0], c[1], 0.0]) / np.linalg.norm(c[:2])
     R_tip = rotation_between(R_now[:, 2], toward) @ R_now
 
-    print("Solving IK for every step...")
+    print("Solving IK for every step")
     qs = []
     for p in pos:
         T_tip = np.eye(4)
@@ -82,7 +82,7 @@ with Robot() as robot:
     qs = qs + qs[::-1]
     pos = np.vstack([pos, pos[::-1]])
     vel = np.vstack([vel, -vel[::-1]])
-    t = np.arange(len(qs)) * DT
+    t = np.arange(len(qs)) * dt
 
     input("Press Enter to move to the start of the line (hand on the e-stop)")
     robot.set_joint_targets(qs[0], speed=0.3, wait=True)
@@ -90,7 +90,7 @@ with Robot() as robot:
     input("Press Enter to draw the line forward and back")
     for q in qs:
         robot.servo_joints(q)
-        time.sleep(DT)
+        time.sleep(dt)
     robot.stop()
 
 # plot commanded tip position and velocity against time

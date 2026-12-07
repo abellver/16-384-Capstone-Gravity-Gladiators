@@ -8,26 +8,20 @@ from IKGradientDescent import inverse_kinematics, check_solution
 from saber_transform import load_transform, tip_pose, ee_pose_for_tip
 from milestone2_saber import rotation_between
 
-stab_depth = 0.15       # m, how far the tip travels along the blade
-max_vel = 0.12          # m/s, cruise speed of the tip
-max_acc = 0.40          # m/s^2, ramp up / ramp down rate
-dt = 0.01               # s, servo period (100 Hz)
-hold_at_target = 0.6    # s, pause with the tip at the target before retracting
-max_step_jump = 0.02    # rad, largest allowed joint change between two servo setpoints
+stab_depth = 0.15       # m
+max_vel = 0.12          # m/s
+max_acc = 0.40          # m/s^2
+dt = 0.01               # s
+hold_at_target = 0.6    # s
+max_step_jump = 0.02    # rad
 
-# Where the stab happens, fixed in the robot's base frame (no plane needed).
-# The tip starts at stab_ready and moves stab_depth along a level direction turned
-# stab_yaw degrees from straight ahead (+x) towards +y. Angled across the front of the
-# robot, the arm stays well inside the safety box at both ends of the stab.
-stab_ready = np.array([0.52, -0.12, 0.28])   # m, tip position before the stab
-stab_yaw = 45.0                              # deg, 0 = straight ahead, away from the base
+stab_ready = np.array([0.52, -0.12, 0.28])   # m
+stab_yaw = 45.0                              # deg
 
-# Known-good arm pose to plan from and start at: the updated flourish start pose
-# (J2 -0.4, J6 1.2), which keeps the arm clear of the box's back wall.
+
 safe_start = np.array([0.0, -0.4, 0.0, 0.8, 0.0, 1.2, 0.0])
 
-# Extra IK starting guesses near safe_start, tried in order if safe_start itself gives an
-# unsafe solution (J2 = shoulder forward, J4 = elbow bend, J6 = wrist).
+
 seed_offsets = [
     [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     [0.0, 0.3, 0.0, 0.4, 0.0, -0.3, 0.0],
@@ -36,8 +30,6 @@ seed_offsets = [
 real_arm = bool(os.environ.get("ROBOT_IP", "").strip())
 
 
-# Trapezoidal profile over distance L. If L is too short to reach max_vel, it falls
-# back to a triangle profile instead of failing. (parry.py imports this from here.)
 def trapezoid(L, max_vel, max_acc, dt):
     if L <= max_vel ** 2 / max_acc:
         max_vel = np.sqrt(L * max_acc)          # triangle: peak speed it can reach
@@ -75,8 +67,6 @@ def load_inputs():
     return T_ee_tip
 
 
-# Plans one stab with the tip pulled back `travel` m from the target, starting IK from `seed`.
-# Returns the plan, or (None, reason) if any check fails. Nothing moves here.
 def plan_stab(robot, seed, R_tip, T_ee_tip, target, d, travel):
     def ee_target(p_m):
         T_tip = np.eye(4)
@@ -123,7 +113,7 @@ def plan_stab(robot, seed, R_tip, T_ee_tip, target, d, travel):
 def main():
     T_ee_tip = load_inputs()
 
-    # Stab direction: level, stab_yaw degrees from straight ahead
+    # Stab direction
     yaw = np.radians(stab_yaw)
     d = np.array([np.cos(yaw), np.sin(yaw), 0.0])
     target = stab_ready + stab_depth * d
@@ -134,12 +124,10 @@ def main():
     with Robot() as robot:
         q_now = np.array(robot.joint_values, dtype=float)
 
-        # Blade orientation as seen from safe_start, turned by the smallest rotation to
-        # point along d. Held constant, so the tip moves along the blade's own axis.
         R_start = tip_pose(safe_start, T_ee_tip)[:3, :3]
         R_tip = rotation_between(R_start[:, 2], d) @ R_start
 
-        print("Planning the stab from the flourish start pose...")
+        print("Planning the stab")
         plan, reason = None, None
         for off in seed_offsets:
             plan, reason = plan_stab(robot, safe_start + np.array(off), R_tip,
@@ -154,7 +142,6 @@ def main():
         pos_in, vel_in, times, travel = plan["pos_in"], plan["vel_in"], plan["times"], plan["travel"]
         print("Ready joint angles (rad):", np.round(q_ready, 3))
 
-        # Getting to safe_start from wherever the arm is now must be safe too.
         at_start = np.max(np.abs(q_now - safe_start)) < 0.05
         if not at_start:
             violation, _ = robot.guard.check_path(q_now, safe_start)
@@ -162,7 +149,6 @@ def main():
                 raise SystemExit(f"Can't move straight to the start pose from here ({violation}). "
                                  f"Move the arm to the flourish start pose first. Not moving.")
 
-        # Full sequence: in, hold at the target, back out along the same line.
         n_hold = int(hold_at_target / dt)
         qs = qs_in + [qs_in[-1]] * n_hold + qs_in[::-1]
         pos = np.vstack([pos_in, np.repeat(pos_in[-1:], n_hold, axis=0), pos_in[::-1]])
@@ -178,10 +164,10 @@ def main():
         print(f"Stab: {times[-1]:.2f} s in, {hold_at_target:.1f} s hold, {times[-1]:.2f} s out")
 
         if not at_start:
-            input("\nPress Enter to move to the start pose (same as the flourish start, hand on the e-stop)")
+            input("\nPress Enter to move to the start pose (hand on the e-stop)")
             robot.set_joint_targets(safe_start, speed=0.3, wait=True)
 
-        input("\nPress Enter to move to the ready pose, blade aimed at the target (hand on the e-stop)")
+        input("\nPress Enter to move blade aimed at the target (hand on the e-stop)")
         robot.set_joint_targets(q_ready, speed=0.3, wait=True)
 
         input("Press Enter to stab")
@@ -220,4 +206,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    

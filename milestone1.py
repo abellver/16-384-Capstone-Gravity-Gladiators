@@ -8,7 +8,7 @@ np.set_printoptions(precision=4, suppress=True)
 with Robot() as robot:
     try:
         robot.free_drive()
-        input("Free-drive the arm to a comfortable pose (room to move +x, +y, +z), then press Enter\n")
+        input("Free-drive the arm to a comfortable pose, then press Enter\n")
         robot.end_free_drive()
     except NotImplementedError:
         print("Simulator: free drive not available, starting from the current pose.")

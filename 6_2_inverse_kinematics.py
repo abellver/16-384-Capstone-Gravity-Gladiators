@@ -1,7 +1,7 @@
 import time
 import numpy as np
 
-ARM_PARAMETERS = [(0.0, 0.0, 267.0, 0.0),
+arm_parameters = [(0.0, 0.0, 267.0, 0.0),
                   (0.0, (-np.pi / 2), 0.0, 0.0),
                   (0.0, (np.pi / 2), 293.0, 0.0),
                   (52.5, (np.pi / 2), 0.0, 0.0),
@@ -10,7 +10,7 @@ ARM_PARAMETERS = [(0.0, 0.0, 267.0, 0.0),
                   (76.0, (-np.pi / 2), 269.0, 0.0)]
 
 
-# 6.1 FK
+# FK
 def cdh_transform(a, alpha, d, theta):
     ca, sa = np.cos(alpha), np.sin(alpha)
     ct, st = np.cos(theta), np.sin(theta)
@@ -29,7 +29,7 @@ def joint_transforms(q):
     T = np.eye(4)
 
     for i in range(7):
-        a, alpha, d, theta_offset = ARM_PARAMETERS[i]
+        a, alpha, d, theta_offset = arm_parameters[i]
         T = T @ cdh_transform(a, alpha, d, q[i] + theta_offset)
         transforms.append(T)
 
@@ -83,7 +83,7 @@ def rotation_error(R_des, R_cur):
     return th * w / (2 * np.sin(th))
 
 
-#6.2 IK
+# IK
 def move_ee(robot, dp=(0.0, 0.0, 0.0), dyaw=0.0,
             lin_speed=20.0,       # mm/s
             ang_speed=0.25,       # rad/s

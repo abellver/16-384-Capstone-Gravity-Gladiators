@@ -13,15 +13,15 @@ move_ee = _kin.move_ee
 
 np.set_printoptions(precision=4, suppress=True)
 
-SAVED_JOINTS = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+saved_joints = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
-DISTANCE_MM = 85.0
+distance_mm = 50.0
 
-HOLD_EE_MM = np.array([450.0, 0.0, 250.0])
+hold_ee_mm = np.array([450.0, 0.0, 250.0])
 
-SPEED = 0.3   
+speed = 0.3   
 
-REAL_ARM = bool(os.environ.get("ROBOT_IP", "").strip())
+real_arm = bool(os.environ.get("ROBOT_IP", "").strip())
 
 
 def rotation_between(a, b):
@@ -47,7 +47,7 @@ def ee_target_for_blade(q_now, T_ee_tip, blade_dir):
 
     T = np.eye(4)
     T[:3, :3] = R_tip_des @ T_ee_tip[:3, :3].T     
-    T[:3, 3] = HOLD_EE_MM
+    T[:3, 3] = hold_ee_mm
     return T
 
 
@@ -74,7 +74,6 @@ def move_to_ee_pose(robot, T_target, label):
         if best is None or jump < best[1]:
             best = (q_sol, jump, pos_err, rot_err, iters)
 
-    print(f"\n=== {label} ===")
     if best is None:
         print("No safe IK solution matched the target pose. NOT moving.")
         return False
@@ -85,7 +84,7 @@ def move_to_ee_pose(robot, T_target, label):
     print("Joint solution (rad):", q_sol)
 
     input(f"Press Enter to move to {label} (hand on the e-stop)")
-    robot.set_joint_targets(q_sol, speed=SPEED, wait=True)
+    robot.set_joint_targets(q_sol, speed=speed, wait=True)
     return True
 
 
@@ -105,18 +104,18 @@ class FakeDetector:
 
 
 def main():
-    if REAL_ARM:
+    if real_arm:
         from libcapstone import LightsaberDetector
         detector = LightsaberDetector()
-    above_saber = np.array(SAVED_JOINTS, dtype=float)
+    above_saber = np.array(saved_joints, dtype=float)
     for k in (0, 2, 4, 6):
         above_saber[k] = (above_saber[k] + np.pi) % (2 * np.pi) - np.pi
         
-    if not REAL_ARM and not np.any(above_saber):
+    if not real_arm and not np.any(above_saber):
         above_saber = np.array([0.0, 0.15, 0.0, 1.0, 0.0, 0.85, 0.0])
 
     with Robot() as robot:
-        if REAL_ARM:
+        if real_arm:
             robot.register_visualizer(detector)
         else:
             detector = FakeDetector(robot)
@@ -125,16 +124,16 @@ def main():
         # grasp 1
         input("\nPress Enter to start the grasp (hand on the e-stop)")
         print("Moving to the saved pose above the lightsaber")
-        robot.set_joint_targets(above_saber, speed=SPEED, wait=True)
+        robot.set_joint_targets(above_saber, speed=speed, wait=True)
         print("Opening the gripper")
         robot.grip(1.0)
-        print(f"Moving down {DISTANCE_MM} mm")
-        move_ee(robot, dp=[0.0, 0.0, -DISTANCE_MM])
+        print(f"Moving down {distance_mm} mm")
+        move_ee(robot, dp=[0.0, 0.0, -distance_mm])
         print("Closing the gripper")
         robot.grip(0.0)
-        input("Check that the jaws are holding the saber, then press Enter to lift it")
-        print(f"Moving up {DISTANCE_MM} mm")
-        move_ee(robot, dp=[0.0, 0.0, DISTANCE_MM])
+        input("Check that the arm is holding the saber, then press Enter to lift it")
+        print(f"Moving up {distance_mm} mm")
+        move_ee(robot, dp=[0.0, 0.0, distance_mm])
 
         # gripper-to-tip transform
         input("\nPress Enter to measure the gripper-to-tip transform")
@@ -142,6 +141,7 @@ def main():
         save_transform(T_ee_tip)
         print("Saved to T_ee_tip.json")
 
+        print("Done with this file for the demo.")
         # grasp 2: horizontal, along left-right
         q_now = np.array(robot.joint_values, dtype=float)
         z_now = tip_pose(q_now, T_ee_tip)[:3, 2]

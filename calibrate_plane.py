@@ -4,18 +4,18 @@ import numpy as np
 from xarm7_lib import Robot
 from libcapstone import LightsaberDetector
 
-SABER_COLOR = "green"
-MIN_PTS = 12
-NUM_PTS = 25
-MAX_REJECTS = 3
-MAX_JUMP = 0.15
-MIN_SPREAD = 0.2
+saber_color = "green"
+min_points = 12
+num_points = 25
+max_rejects = 3
+max_jump = 0.15
+min_spread = 0.2
 
 def wait_for_saber(detector):
-    print("show lightsaber in front of camera \n")
-    while (detector.query(SABER_COLOR) is None):
+    print("Show lightsaber in front of camera \n")
+    while (detector.query(saber_color) is None):
         time.sleep(0.05)
-    print("lightsaber detected \n")
+    print("Lightsaber detected \n")
 
 def record_sweep(detector):
     # clear previous plane 
@@ -29,8 +29,8 @@ def record_sweep(detector):
     rejects = 0
     start = time.monotonic()
 
-    while len(points) < NUM_PTS and time.monotonic() - start < 8.0:
-        ends = detector.query(SABER_COLOR, max_age = 0.2)
+    while len(points) < num_points and time.monotonic() - start < 8.0:
+        ends = detector.query(saber_color, max_age = 0.2)
         
         if ends is None or (last is not None and np.array_equal(ends, last)):
             time.sleep(0.02)
@@ -41,9 +41,9 @@ def record_sweep(detector):
         if prev is not None and (np.linalg.norm(ends[1] - prev) < np.linalg.norm(tip - prev)):
             tip = ends[1]
 
-        if prev is not None and (np.linalg.norm(tip - prev) > MAX_JUMP):
+        if prev is not None and (np.linalg.norm(tip - prev) > max_jump):
             rejects += 1
-            if rejects < MAX_REJECTS:
+            if rejects < max_rejects:
                 continue
         
         rejects = 0
@@ -73,12 +73,12 @@ with Robot() as robot:
 
     while True: 
         points = record_sweep(detector)
-        if len(points) < MIN_PTS:
+        if len(points) < min_points:
             print("Too few points\n")
             continue
 
         n, offset, centroid, S, rms = fit_plane(points, camera_pos)
-        if S[1] / S[0] < MIN_SPREAD:
+        if S[1] / S[0] < min_spread:
             print("points are on one line, try again\n")
             continue
 
@@ -98,5 +98,4 @@ with Robot() as robot:
         print("Saved plane.json")
 
         
-        input("\nPlane drawn. Take your screenshot, then press Enter to sweep again ")
-        
+        input("\nPlane drawn. Press Enter to sweep again ")

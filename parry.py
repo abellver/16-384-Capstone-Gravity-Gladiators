@@ -1,4 +1,3 @@
-# 10.3 Parry: cross the TA's saber in an X, hitting the middle of their blade.
 import time
 import numpy as np
 from xarm7_lib import Robot
@@ -9,12 +8,12 @@ from saber_transform import load_transform, tip_pose, ee_pose_for_tip, read_sabe
 from milestone2_saber import rotation_between
 from stab import trapezoid
 
-TA_COLOR = "green"   # TA saber color
-GAP = 25.0            # (mm) our saber radius + their saber radius
-L_C = 130.0           # (mm), where on our saber we hit, measured back from the tip
-STANDOFF = 70.0       # (mm), start this far back, then slide in
-DT = 0.01
-MAX_STEP_JUMP = 0.02  # (rad) largest joint change between two servo setpoints
+TA_color = "green"   # TA saber color
+gap = 25.0            # mm
+l_c = 130.0           # mm
+standoff = 70.0       # mm
+dt = 0.01
+max_step_jump = 0.02  # rad
 
 
 def ee_target(R_tip, tip, T_ee_tip):
@@ -30,10 +29,9 @@ with Robot() as robot:
     robot.register_visualizer(detector)
     input("Hold TA saber still, then press Enter")
 
-    # NEW: stop cleanly if the camera can't see the TA's saber
-    pts = read_saber_points_median(detector, n=25, color=TA_COLOR)
+    pts = read_saber_points_median(detector, n=25, color=TA_color)
     if pts is None:
-        raise SystemExit("TA saber not seen. Check TA_COLOR and that it's in the camera view.")
+        raise SystemExit("TA saber not seen. Check TA_color and that it's in the camera view.")
     A, B = pts
     print(f"TA saber ends (mm): {np.round(A, 1)}  {np.round(B, 1)}")
 
@@ -51,8 +49,8 @@ with Robot() as robot:
     if m @ (np.array([0, 0, 267.0]) - P) < 0:    # m points from their saber toward the robot
         m = -m
     R_tip = rotation_between(R_now[:, 2], u) @ R_now
-    tip_contact = P + GAP * m + L_C * u          # our hit point lands GAP from their centre line
-    tip_ready = tip_contact + STANDOFF * m
+    tip_contact = P + gap * m + l_c * u          # our hit point lands GAP from their centre line
+    tip_ready = tip_contact + standoff * m
 
     # Ready pose
     T_ready = ee_target(R_tip, tip_ready, T_ee_tip)
@@ -67,7 +65,7 @@ with Robot() as robot:
     q_ready = q
 
     # Ramped approach along -m (like in stab.py)
-    _, s, _ = trapezoid(STANDOFF, 40.0, 150.0, DT)
+    _, s, _ = trapezoid(standoff, 40.0, 150.0, dt)
     qs = []
     for si in s:
         T_ee = ee_target(R_tip, tip_ready - si * m, T_ee_tip)
@@ -76,19 +74,19 @@ with Robot() as robot:
             raise SystemExit("IK failed on the approach. Not moving.")
         if robot.check_safety(q) is not None:
             raise SystemExit("Approach leaves the safety limits. Not moving.")
-        if np.max(np.abs(q - (qs[-1] if qs else q_ready))) > MAX_STEP_JUMP:
+        if np.max(np.abs(q - (qs[-1] if qs else q_ready))) > max_step_jump:
             raise SystemExit("Joint jump on the approach (near a singularity?). Not moving.")
         qs.append(q)
 
-    print(f"Plan OK: ready pose {STANDOFF:.0f} mm back, then {len(qs) * DT:.1f} s approach.")
+    print(f"Plan OK: ready pose {standoff:.0f} mm back, then {len(qs) * dt:.1f} s approach.")
     input("Press Enter to move to the ready pose (hand on the e-stop)")
     robot.set_joint_targets(q_ready, speed=0.3, wait=True)
     input("Check the blades line up, then press Enter to parry")
     for q in qs:
         robot.servo_joints(q)
-        time.sleep(DT)
+        time.sleep(dt)
     input("Holding the block. Press Enter to back off")
     for q in qs[::-1]:
         robot.servo_joints(q)
-        time.sleep(DT)
+        time.sleep(dt)
     robot.stop()

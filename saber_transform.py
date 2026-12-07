@@ -8,7 +8,7 @@ forward_kinematics = _kin.forward_kinematics
 move_ee = _kin.move_ee
 
 
-SABER_COLOR = "green"
+saber_color = "green"
 
 def _extract_two_points(raw):
     if raw is None:
@@ -19,11 +19,11 @@ def _extract_two_points(raw):
             return None
         try:
             arr = np.asarray(raw, dtype=float)
-            if arr.shape == (2, 3):           # [point, point]
+            if arr.shape == (2, 3):         
                 return arr[0], arr[1]
         except (TypeError, ValueError):
             pass
-        return _extract_two_points(raw[0])    # a list of detections: take the first
+        return _extract_two_points(raw[0])  
 
     if isinstance(raw, dict):
         for a, b in (("start", "end"), ("p0", "p1"), ("handle", "tip"), ("a", "b")):
@@ -49,8 +49,7 @@ def _extract_two_points(raw):
     raise ValueError(f"Unrecognised detector output, adapt _extract_two_points: {raw!r}")
 
 
-# returns the two saber end points in mm (base frame) or None if nothing was seen
-def read_saber_points(detector, color=SABER_COLOR):
+def read_saber_points(detector, color=saber_color):
     raw = detector.query(color)
     pts = _extract_two_points(raw)
     if pts is None:
@@ -62,7 +61,7 @@ def read_saber_points(detector, color=SABER_COLOR):
     return p, q
 
 
-def read_saber_points_median(detector, n=15, wait=0.05, color=SABER_COLOR, max_tries=100):
+def read_saber_points_median(detector, n=15, wait=0.05, color=saber_color, max_tries=100):
     readings = []
     tries = 0
     while len(readings) < n and tries < max_tries:
@@ -139,7 +138,7 @@ def measure_once(robot, detector, n_readings=15):
     return invert_transform(T_base_ee) @ T_base_tip
 
 
-CALIBRATION_MOVES = [
+calibration_moves = [
     ((0, 0, 0), 0.0),
     ((0, 0, 0), 0.35),
     ((0, 0, 0), -0.70),
@@ -149,7 +148,7 @@ CALIBRATION_MOVES = [
 ]
 
 
-def calibrate_ee_to_tip(robot, detector, moves=CALIBRATION_MOVES, n_readings=15,
+def calibrate_ee_to_tip(robot, detector, moves=calibration_moves, n_readings=15,
                         settle=0.5, return_to_start=True, verbose=True):
     q_start = np.array(robot.joint_values, dtype=float)
     Ts = []
@@ -209,7 +208,7 @@ if __name__ == "__main__":
         det = LightsaberDetector()
         help(det.query)
         for _ in range(10):
-            raw = det.query(SABER_COLOR)
+            raw = det.query(saber_color)
             print("raw:", repr(raw))
             try:
                 print("  parsed (mm):", read_saber_points(det))

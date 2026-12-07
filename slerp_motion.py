@@ -9,16 +9,16 @@ from IKGradientDescent import inverse_kinematics, check_solution, rotation_error
 from saber_transform import load_transform, tip_pose, ee_pose_for_tip
 from milestone2_saber import rotation_between
 
-MAX_W = 0.15
-MAX_ALPHA = 0.15
-POLAR = (5.0, 52.0)
-AZIMUTH = (-25.0, 25.0)
-DT = 0.01
+max_w = 0.15
+max_alpha = 0.15
+polar = (5.0, 52.0)
+azimuth = (-25.0, 25.0)
+dt = 0.01
 
 def trapezoid(L, max_vel, max_acc, dt):
     t_acc = max_vel / max_acc
     t_cruise = (L - max_vel * t_acc) / max_vel
-    assert t_cruise >= 0, "swing too short to reach MAX_W: lower MAX_W or raise MAX_ALPHA"
+    assert t_cruise >= 0, "Swing too short to reach max_w: lower max_w or raise max_alpha"
     T = 2 * t_acc + t_cruise
 
     times = np.append(np.arange(0.0, T, dt), T)
@@ -60,8 +60,8 @@ def axis_angles(b):
     azimuth = np.degrees(np.arctan2(b @ e2, b @ e1))
     return polar, azimuth
 
-b0 = axis_direction(POLAR[0], AZIMUTH[0])
-b1 = axis_direction(POLAR[1], AZIMUTH[1])
+b0 = axis_direction(polar[0], azimuth[0])
+b1 = axis_direction(polar[1], azimuth[1])
 
 with Robot() as robot:
     q = np.array(robot.joint_values, dtype=float)
@@ -70,16 +70,16 @@ with Robot() as robot:
 
     R0 = rotation_between(R_now[:, 2], b0) @ R_now
     R1 = rotation_between(b0, b1) @ R0
-    print("start: polar %.0f, azimuth %.0f deg" % axis_angles(R0[:, 2]))
-    print("end:   polar %.0f, azimuth %.0f deg" % axis_angles(R1[:, 2]))
+    print("Start: polar %.0f, azimuth %.0f deg" % axis_angles(R0[:, 2]))
+    print("End:   polar %.0f, azimuth %.0f deg" % axis_angles(R1[:, 2]))
 
     rotvec = rotation_error(R1, R0)
     angle = np.linalg.norm(rotvec)
     axis = rotvec / angle
-    times, s, sdot = trapezoid(angle, MAX_W, MAX_ALPHA, DT)
+    times, s, sdot = trapezoid(angle, max_w, max_alpha, dt)
     omega = np.outer(sdot, axis)
 
-    print("Solving IK for every step...")
+    print("Solving IK for every step")
     qs, polar, azimuth = [], [], []
     for angle_so_far in s:
         R = Rotation.from_rotvec(angle_so_far * axis).as_matrix() @ R0
@@ -104,7 +104,7 @@ with Robot() as robot:
     input("Press Enter to swing the saber")
     for q in qs:
         robot.servo_joints(q)
-        time.sleep(DT)
+        time.sleep(dt)
     robot.stop()
 
 fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True)
