@@ -105,7 +105,10 @@ with Robot() as robot:
         if not ok:
             raise SystemExit(f"IK failed {np.degrees(angle_so_far):.0f} deg into the swing "
                              f"({position_error:.1f} mm off). Not moving.")
-        
+        # joint jump check: neighbouring steps should be almost the same joints
+        if qs and np.max(np.abs(q - qs[-1])) > 0.02:
+            raise SystemExit(f"IK jumped to a different arm configuration "
+                             f"{np.degrees(angle_so_far):.0f} deg into the swing. Not moving.")
         qs.append(q)
         p_ang, a_ang = axis_angles(R[:, 2])
         polar.append(p_ang)

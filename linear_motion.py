@@ -88,7 +88,10 @@ with Robot() as robot:
         if not ok:
             raise SystemExit(f"IK failed at tip {np.round(p, 3)} m "
                              f"({position_error:.1f} mm off). Not moving.")
-        
+        # joint jump check: neighbouring steps should be almost the same joints
+        if qs and np.max(np.abs(q - qs[-1])) > 0.02:
+            raise SystemExit(f"IK jumped to a different arm configuration at tip "
+                             f"{np.round(p, 3)} m. Not moving.")
         qs.append(q)
 
     qs = qs + qs[::-1]
