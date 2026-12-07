@@ -11,7 +11,7 @@ from milestone2_saber import rotation_between, SPEED
 
 MAX_W = 0.15
 MAX_ALPHA = 0.15
-POLAR = (5.0, 52.0)
+POLAR = (5.0, 50.0)
 AZIMUTH = (-25.0, 25.0)
 TIME_STEP = 0.01
 START = [0.0, -0.5, 0.0, 0.8, 0.0, 1.3, 0.0]
